@@ -1,1 +1,128 @@
+# AI Merchant Revenue Assurance Agent — VPBank Hack4biz 2026
+
+Đối soát và đảm bảo doanh thu merchant: phân tích giao dịch, phát hiện chênh lệch, dự báo doanh thu và đề xuất hành động cho VPBank.
+
+> Trạng thái: đang phát triển · Hạn nộp: **23:59 ngày 23/12/2026** · Code freeze: **22:00 ngày 22/12/2026**
+
+## 1. Giới thiệu
+
+VPBank cần một agent có khả năng:
+
+- Đọc dữ liệu giao dịch và hợp đồng merchant.
+- Đối soát doanh thu, phát hiện giao dịch thiếu/sai/lệch làm tròn VND.
+- Dự báo doanh thu kỳ vọng theo điều khoản hợp đồng.
+- Đề xuất hành động xử lý cho đội vận hành.
+
+Mục tiêu của dự án là trả lời đúng, có bằng chứng và giải thích được cho từng đơn demo.
+
+## 2. Kiến trúc
+
+~~~text
+Người dùng / UI
+       │
+   api/ (FastAPI)
+       │
+  agent/ (điều phối LLM + tool)
+   ├── analyze/    phân tích giao dịch, phát hiện bất thường
+   ├── forecast/   dự báo doanh thu
+   ├── evaluate/   đối soát, tính chênh lệch
+   ├── recommend/  gợi ý hành động
+   └── prompt/     prompt templates
+       │
+   data/            dữ liệu mẫu & dữ liệu merchant
+~~~
+
+| Thư mục | Vai trò |
+|---|---|
+| agent/ | Điều phối agent, tool calling |
+| analyze/ | Phân tích giao dịch, bất thường |
+| forecast/ | Dự báo doanh thu |
+| evaluate/ | Đối soát, làm tròn VND |
+| recommend/ | Đề xuất hành động |
+| api/ | Backend API |
+| ui/ | Giao diện người dùng |
+| prompt/ | Prompt templates |
+| docs/ | Tài liệu dự án |
+| tests/ | Unit test và test tích hợp |
+
+## 3. Cài đặt và chạy
+
+> Cập nhật phần này ngay khi team chốt stack (dự kiến Python/FastAPI).
+
+~~~bash
+git clone https://github.com/NH07D3V/merchant-revenue-assurance-agent.git
+cd merchant-revenue-assurance-agent
+git switch develop
+
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# macOS / Linux
+source .venv/bin/activate
+
+pip install -r requirements.txt
+cp .env.example .env
+# điền giá trị thật vào .env (không commit .env)
+~~~
+
+Chạy API (cập nhật khi có code):
+
+~~~bash
+uvicorn api.main:app --reload
+~~~
+
+## 4. Biến môi trường
+
+Sao chép `.env.example` thành `.env` và điền giá trị. Không commit file `.env`.
+
+| Biến | Mô tả |
+|---|---|
+| `APP_ENV` | Môi trường chạy: development / staging / production |
+| `APP_PORT` | Cổng API |
+| `LLM_PROVIDER` | Nhà cung cấp LLM |
+| `OPENAI_API_KEY` | API key LLM (để trống trong `.env.example`) |
+| `DATABASE_URL` | Chuỗi kết nối database |
+| `VPBANK_API_BASE_URL` | Endpoint sandbox VPBank |
+| `VPBANK_CLIENT_ID` / `VPBANK_CLIENT_SECRET` | Thông tin xác thực sandbox |
+
+## 5. Testing
+
+Cách chạy:
+
+~~~bash
+pytest -v
+~~~
+
+Kết quả trên các đơn demo (cập nhật sau mỗi sprint):
+
+| Mã đơn | Kịch bản | Kết quả | Trạng thái |
+|---|---|---|---|
+| ORD-00047 | Đơn chuẩn | _Chưa chạy_ | ⏳ |
+| ORD-00373 | Đơn có chênh lệch | _Chưa chạy_ | ⏳ |
+| ORD-02186 | Đơn biên / làm tròn VND | _Chưa chạy_ | ⏳ |
+| _Đơn team chọn_ | _Bổ sung sau_ | _Chưa chạy_ | ⏳ |
+
+## 6. Quy trình làm việc
+
+- Nhánh chung: `main` (bản nộp) và `develop` (gộp hằng ngày).
+- Mỗi việc tạo nhánh `feature/US-XX-...`, `fix/US-XX-...`, `docs/...` hoặc `hotfix/...` từ `develop`.
+- Commit theo Conventional Commits, có mã thẻ Trello (`Refs: US-XX`).
+- Mở Pull Request vào `develop`, cần 1 approval, dùng **Squash and merge**, xóa nhánh sau khi merge.
+- Chi tiết: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## 7. Thành viên
+
+> Bài tập ngày 1: mỗi thành viên mở PR thêm họ tên và GitHub username vào bảng dưới đây.
+
+| # | Họ tên | GitHub | Vai trò |
+|---|---|---|---|
+| 1 | Ngô | [@Nhatanhngo1412-gif](https://github.com/Nhatanhngo1412-gif) | Git master |
+| 2 |  | [@NH07D3V](https://github.com/NH07D3V) |  |
+| 3 |  |  |  |
+| 4 |  |  |  |
+| 5 |  |  |  |
+
+---
+
+Deadline nộp bài: **23:59 ngày 23/12/2026**. Tag `v1.0.0` trên `main` và ghi commit hash vào bài nộp.
 # HACK4BIZ 
