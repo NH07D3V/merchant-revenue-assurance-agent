@@ -1,0 +1,44 @@
+# ===== Secrets / môi trường =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# ===== Node / UI =====
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+
+# ===== Dữ liệu & log =====
+data/raw/
+data/processed/
+*.log
+logs/
+tmp/
+.cache/
+
+# ===== IDE / OS =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
