@@ -1,0 +1,310 @@
+openapi: 3.0.3
+info:
+  title: AI Merchant Revenue Assurance API
+  version: 1.0.0
+  description: |
+    API Spec chuẩn hóa giữa BA (Huy), Dev (Hưng) và Tester (Ngô) cho hệ thống đối soát doanh thu đa kênh VPBank Hackathon.
+    Lưu ý an toàn: Không có endpoint tự động hoàn tiền hoặc ghi sổ kế toán; mọi đề xuất phải qua bước decision (Approve/Reject).
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Development Server
+
+paths:
+  /reconcile/batch:
+    post:
+      summary: Chạy đối soát hàng loạt (Batch)
+      description: Đối soát toàn bộ 2.400 đơn hoặc lọc theo 1 merchant_id, cập nhật bảng reconciliation_results và recommendations.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                merchant_id:
+                  type: string
+                  example: "MCH-018"
+                  description: Bỏ trống để quét toàn bộ 40 merchant.
+                as_of_date:
+                  type: string
+                  format: date
+                  default: "2026-12-02"
+      responses:
+        "200":
+          description: Kết quả tổng hợp batch
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_orders:
+                    type: integer
+                    example: 2400
+                  exception_count:
+                    type: integer
+                  in_transit_count:
+                    type: integer
+                  total_open_exposure_vnd:
+                    type: integer
+                  elapsed_seconds:
+                    type: number
+
+  /analyses:
+    post:
+      summary: Phân tích chi tiết 1 đơn hàng bằng Engine + AI Agent
+      description: Tính toán lại bằng Engine và gọi AI Agent sinh giải thích có dẫn chứng (<= 5 giây).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id]
+              properties:
+                order_id:
+                  type: string
+                  pattern: "^ORD-\\d{5}$"
+                  example: "ORD-00047"
+      responses:
+        "200":
+          description: Kết quả đối soát & đề xuất của AI Agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderAnalysisResponse"
+        "404":
+          description: Không tìm thấy order_id
+
+  /exceptions:
+    get:
+      summary: Lấy danh sách đơn ngoại lệ / kết quả đối soát
+      parameters:
+        - name: merchant_id
+          in: query
+          schema:
+            type: string
+            example: "MCH-018"
+        - name: root_cause_code
+          in: query
+          schema:
+            type: string
+            example: "COD_NOT_REMITTED"
+        - name: is_exception
+          in: query
+          schema:
+            type: integer
+            enum: [0, 1]
+            default: 1
+        - name: owner
+          in: query
+          schema:
+            type: string
+            enum: [merchant_finance, payment_ops, marketplace_ops, carrier_ops, bank_recon, store_ops]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Danh sách đơn có phân trang
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OrderSummary"
+
+  /recommendations/{recommendation_id}/decision:
+    post:
+      summary: Phê duyệt hoặc Từ chối đề xuất của Agent (Human-in-the-loop)
+      description: Bắt buộc ghi nhận vào audit_logs. Nếu requires_second_approval=true và approval_level=1 thì chưa chuyển sang approved hoàn toàn.
+      parameters:
+        - name: recommendation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: "REC-00047"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, actor_id, approval_level]
+              properties:
+                decision:
+                  type: string
+                  enum: [approve, reject]
+                actor_id:
+                  type: string
+                  example: "huy.ba@merchant.vn"
+                approval_level:
+                  type: integer
+                  enum: [1, 2]
+                comment:
+                  type: string
+                  minLength: 3
+                  description: Bắt buộc nhập lý do nếu decision = reject
+      responses:
+        "200":
+          description: Đã lưu quyết định và audit log
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recommendation_id:
+                    type: string
+                  new_status:
+                    type: string
+                    enum: [pending_second_approval, approved, rejected]
+                  audit_log_id:
+                    type: string
+        "400":
+          description: Thiếu comment khi reject hoặc sai cấp duyệt
+
+  /merchants/{merchant_id}/advisory:
+    get:
+      summary: Tổng hợp sức khỏe thu tiền & Tư vấn kênh VPBank cho cửa hàng
+      parameters:
+        - name: merchant_id
+          in: path
+          required: true
+          schema:
+            type: string
+            example: "MCH-018"
+      responses:
+        "200":
+          description: Báo cáo tổng hợp theo kênh & đề xuất VPBank
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MerchantAdvisoryResponse"
+
+components:
+  schemas:
+    OrderSummary:
+      type: object
+      properties:
+        order_id:
+          type: string
+        merchant_id:
+          type: string
+        channel_code:
+          type: string
+        contractual_net_vnd:
+          type: integer
+          nullable: true
+        expected_payout_date:
+          type: string
+          format: date
+          nullable: true
+        actual_settled_vnd:
+          type: integer
+        open_exposure_vnd:
+          type: integer
+        root_cause_code:
+          type: string
+        is_exception:
+          type: integer
+          enum: [0, 1]
+        priority:
+          type: string
+          enum: [high, medium, low]
+        status:
+          type: string
+          enum: [pending, pending_second_approval, approved, rejected]
+
+    OrderAnalysisResponse:
+      allOf:
+        - $ref: "#/components/schemas/OrderSummary"
+        - type: object
+          properties:
+            recommendation_id:
+              type: string
+            assigned_team:
+              type: string
+            requires_second_approval:
+              type: boolean
+            ai_explanation:
+              type: string
+            action_summary:
+              type: string
+            evidence:
+              type: object
+              properties:
+                contract_id:
+                  type: string
+                payment_ids:
+                  type: array
+                  items:
+                    type: string
+                settlement_ids:
+                  type: array
+                  items:
+                    type: string
+                statement_line_ids:
+                  type: array
+                  items:
+                    type: string
+            ml_transfer_candidates:
+              type: array
+              description: Chỉ có khi root_cause_code = TRANSFER_UNMATCHED
+              items:
+                type: object
+                properties:
+                  statement_line_id:
+                    type: string
+                  booking_date:
+                    type: string
+                  amount_vnd:
+                    type: integer
+                  confidence_score:
+                    type: number
+                    format: float
+
+    MerchantAdvisoryResponse:
+      type: object
+      properties:
+        merchant_id:
+          type: string
+        trade_name:
+          type: string
+        total_gmv_vnd:
+          type: integer
+        total_open_exposure_vnd:
+          type: integer
+        channel_breakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              channel_code:
+                type: string
+              provider_code:
+                type: string
+              order_count:
+                type: integer
+              exception_rate:
+                type: number
+              exposure_vnd:
+                type: integer
+        vpbank_recommendation:
+          type: string
+          description: Tư vấn chuyển đổi sang MerchantQR, SmartPOS, SoftPOS hoặc EcomPay (nêu rõ giả định nếu không có biểu phí công bố).
